@@ -74,6 +74,58 @@ Before running the Python notebooks, raw satellite scenes, elevation data, and C
 
 </details>
 
+<details>
+<summary><strong>Methodology Design</strong></summary>
+   
+```mermaid
+flowchart TD
+    A["July 14–15, 2021 Flood<br/>Ahr Valley, Germany"] --> B["AOI15: Bad Neuenahr-Ahrweiler"]
+    B --> C["Data Audit<br/>Dates, 30 m grid alignment, coverage & reference quality"]
+
+    C --> S2["Sentinel-2 L2A<br/>Pre (Jun 13) & Post (Jul 21)"]
+    C --> S1["Sentinel-1 HyP3 RTC<br/>Pre (Jul 3) & Post (Jul 15)"]
+    C --> DEM["Copernicus GLO-30 DEM<br/>(Native EPSG:32632)"]
+    C --> REF["Copernicus EMSR517<br/>AOI15 MONIT01 v3"]
+
+    S2 --> SCL["Cloud / Shadow Mask<br/>(SCL 4, 5, 6)"]
+    SCL --> MASK["Common Valid-Pixel Mask<br/>(120,149 px)"]
+    SCL --> OPT["Optical Features (9)<br/>NDVI, NDWI, NBR<br/>Pre, Post & Change"]
+
+    S1 --> LS["Layover / Shadow &<br/>NoData Mask (LS = 1)"]
+    LS --> MASK
+    S1 --> SAR["SAR Backscatter (6)<br/>VV & VH (dB)<br/>Pre, Post & Change"]
+    S1 --> LIA["Post-Event Local<br/>Incidence Angle (1)"]
+
+    DEM --> HYDRO["Hydrological Conditioning<br/>Sink Fill & D8 Flow Direction"]
+    HYDRO --> FLOW["Flow Accumulation (1)<br/>log1p(flow), aligned to 30 m"]
+
+    OPT --> STACK["Aligned 17-Band Feature Stack<br/>(30 m EPSG:32631)"]
+    SAR --> STACK
+    LIA --> STACK
+    FLOW --> STACK
+
+    REF --> LABELS["Binary Reference Labels<br/>Flooded Area + Trace vs. Proxy Unaffected<br/>(Exclude Not Analysed & Hydrography)"]
+
+    MASK --> ELIG["Eligible Pixels<br/>(84,916 assessed land px)"]
+    STACK --> ELIG
+    LABELS --> ELIG
+
+    ELIG --> SPLIT["Spatial Train / Test Split<br/>2.1 km blocks (20% holdout) + 300 m buffer<br/>Train: 62,465 px | Test: 15,801 px"]
+
+    SPLIT --> M1["M1: Optical (9)"]
+    SPLIT --> M2["M2: SAR (6)"]
+    SPLIT --> M3["M3: S1 + S2 Fusion (15)"]
+    SPLIT --> M31["M3.1: Fusion + Flow (16)"]
+    SPLIT --> M4["M4: Fusion + Flow + LIA (17)"]
+
+    M1 & M2 & M3 & M31 & M4 --> EVAL["Held-Out Test Evaluation<br/>(Random Forest, 300 trees, 0.50 threshold)"]
+    EVAL --> MET["Metrics & Statistical Tests<br/>Precision, Recall, F1, IoU, PR-AUC,<br/>Subtype Recall & Exact McNemar"]
+    MET --> STRAT["Stratified Error & Importance Analysis<br/>Slope, LIA, Flow Accumulation,<br/>Spatial Blocks & Permutation Importance"]
+    DEM -. "Horn slope & hillshade<br/>(evaluation only)" .-> STRAT
+    STRAT --> COMP["Model Comparison & Mapping<br/>M3 vs. M3.1 vs. M4<br/>Full-AOI Flood Map & Error Previews"]
+```
+</details>
+
 
 ## Running the Notebooks
 
